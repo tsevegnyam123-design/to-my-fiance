@@ -28,7 +28,7 @@
     #ny27 .ny27-stage{position:relative;min-height:320px;flex:1 1 auto;height:clamp(320px,49vh,520px);height:clamp(320px,49dvh,520px);overflow:hidden;isolation:isolate;border-radius:26px}
     #ny27 canvas.ny27-scene{position:absolute;inset:0;width:100%;height:100%;display:block}
     #ny27 .ny27-photos{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-    #ny27 .ny27-photo{position:absolute;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:2px;background:#fff4e9;color:#4a2838;border-radius:7px;padding:4px 4px 6px;box-shadow:0 5px 20px #000a;transform:translate(-50%,-50%) rotate(var(--tilt,0deg)) scale(var(--depth-scale,1)) scaleX(var(--face-scale,1));width:clamp(45px,12vw,75px);aspect-ratio:.77;pointer-events:auto;transition:width .65s cubic-bezier(.2,.8,.2,1);will-change:transform,opacity;overflow:hidden}
+    #ny27 .ny27-photo{position:absolute;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:2px;background:#fff4e9;color:#4a2838;border-radius:7px;padding:4px 4px 6px;box-shadow:0 5px 20px #000a;left:0;top:0;transform:translate3d(0,0,0) translate(-50%,-50%);width:clamp(45px,12vw,75px);aspect-ratio:.77;pointer-events:auto;transition:width .65s cubic-bezier(.2,.8,.2,1);will-change:transform,opacity;overflow:hidden}
     #ny27 .ny27-photo:focus-visible{outline:3px solid #fff4c5;outline-offset:2px}
     #ny27 .ny27-photo img{display:block;width:100%;height:100%;min-height:0;object-fit:cover;border-radius:3px;background:#dfb8b6}
     #ny27 .ny27-photo span{font:500 8px/1.15 Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -101,7 +101,7 @@
         <button type="button" class="ny27-tool" data-act="rotate" aria-pressed="false">Эргүүлэх</button>
         <button type="button" class="ny27-tool" data-act="tree">Гацуур</button>
       </div>
-      <p class="ny27-help" role="status">Гараараа эсвэл товчоор удирдаарай.</p>
+      <p class="ny27-help" role="status">Гацуур болон зургууд хамт эргэлдэнэ.</p>
       <div class="ny27-camera" hidden>
         <div class="ny27-preview"><video muted playsinline></video><canvas class="ny27-landmarks" width="140" height="140"></canvas></div>
         <div class="ny27-camera-text"><strong class="ny27-hand-status" aria-live="polite">Камер бэлдэж байна…</strong><span>Дохиогоо түр барина уу.</span>
@@ -165,8 +165,9 @@
     ctx.closePath();
   }
   function draw(t){
-    const dt=Math.min(.045,(t-last)/1000||.016);last=t;
-    if(!reduced) angle=(angle+dt*(fast ? .74 : .24))%(Math.PI*2);
+    const dt=Math.min(.15,Math.max(0,(t-last)/1000||.016));last=t;
+    // Rotation is the central interaction; reduced-motion still lowers the pace.
+    angle=(angle+dt*(fast ? 1.05 : reduced ? .20 : .48))%(Math.PI*2);
     mix += ((spread?1:0)-mix)*(reduced?1:Math.min(1,dt*4.6));
     if(Math.abs(mix-(spread?1:0))<.002)mix=spread?1:0;
     ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
@@ -249,7 +250,7 @@
   }
   // Photo ornaments are anchored to the same 3D cone and rotation angle as the fir.
   const orbitLevels=[-.62,-.34,-.06,.22,.50,.78];
-  const spreadPos=[[26,23],[74,23],[26,50],[74,50],[26,77],[74,77]];
+  // In the expanded view every photo stays visible on a wider rotating carousel.
   function buildCards(){
     photosLayer.replaceChildren();
     cardButtons=memories.slice(0,6).map((m,i)=>{
@@ -276,23 +277,27 @@
       const depth=radius*front,perspective=3.6/(3.6-depth);
       const treeX=W/2+side*radius*scale*perspective;
       const treeY=centerY+y*scale*perspective;
-      let [gx,gy]=spreadPos[i];
-      if(cardButtons.length===1){gx=50;gy=50;}
-      else if(cardButtons.length===2)gy=50;
-      const x=treeX+(W*gx/100-treeX)*blend;
-      const top=treeY+(H*gy/100-treeY)*blend;
+      const galleryPhase=angle+i*Math.PI*2/Math.max(cardButtons.length,1);
+      const galleryRadiusX=cardButtons.length===1?W*.08:W*.31;
+      const galleryRadiusY=cardButtons.length===1?H*.07:H*.32;
+      const galleryX=W/2+Math.cos(galleryPhase)*galleryRadiusX;
+      const galleryY=H/2+Math.sin(galleryPhase)*galleryRadiusY;
+      const x=treeX+(galleryX-treeX)*blend;
+      const top=treeY+(galleryY-treeY)*blend;
       // Fade photos as they travel behind the branches, then reveal them as they return.
       const visibility=clamp01((front+.30)/.65);
       const opacity=visibility+(1-visibility)*blend;
       const face=.42+.58*Math.abs(front);
       const size=perspective*(.83+.17*clamp01((front+1)/2));
       const tilt=side*13+(i%2?4:-4);
-      btn.style.left=x+'px';btn.style.top=top+'px';
+      btn.style.left='0px';btn.style.top='0px';
       btn.style.opacity=opacity.toFixed(3);
       btn.style.zIndex=String(10+Math.round((depth+1.2)*50*(1-blend))+Math.round(blend*i));
-      btn.style.setProperty('--face-scale',(face+(1-face)*blend).toFixed(3));
-      btn.style.setProperty('--depth-scale',(size+(1-size)*blend).toFixed(3));
-      btn.style.setProperty('--tilt',(tilt+((i%2?1:-1)*5-tilt)*blend).toFixed(2)+'deg');
+      const faceScale=(face+(1-face)*blend).toFixed(3);
+      const depthScale=(size+(1-size)*blend).toFixed(3);
+      const galleryTilt=6*Math.cos(galleryPhase);
+      const turn=(tilt+(galleryTilt-tilt)*blend).toFixed(2);
+      btn.style.transform='translate3d('+x.toFixed(2)+'px,'+top.toFixed(2)+'px,0) translate(-50%,-50%) rotate('+turn+'deg) scale('+depthScale+') scaleX('+faceScale+')';
       btn.style.pointerEvents=opacity<.20?'none':'auto';
       btn.tabIndex=opacity<.20?-1:0;
     });
@@ -302,7 +307,7 @@
   }
   function setRotate(value){
     fast=value;q('.ny27-tool[data-act="rotate"]').setAttribute('aria-pressed',String(value));
-    help.textContent=value?'Гацуур эргэлдэж байна.':'Гараараа эсвэл товчоор удирдаарай.';
+    help.textContent=value?'Гацуур болон зургууд хурдан эргэлдэж байна.':'Гараараа эсвэл товчоор удирдаарай.';
   }
   function openModal(){
     if(modal.hidden)modalFocus=document.activeElement;
