@@ -224,6 +224,10 @@
   function goodImage(src){
     return new Promise(resolve=>{const im=new Image();const timer=setTimeout(()=>resolve(false),3200);im.onload=()=>{clearTimeout(timer);resolve(true)};im.onerror=()=>{clearTimeout(timer);resolve(false)};im.src=src;});
   }
+  const holidayPhotos=Array.from({length:6},(_,i)=>({
+    src:new URL('assets/new-year/memory-'+(i+1)+'.webp',document.baseURI).href,
+    caption:'Дурсамж '+(i+1),detail:''
+  }));
   async function getMemories(generation){
     let result=[];
     try{
@@ -236,10 +240,10 @@
     const extras=Array.from(document.querySelectorAll('#memories .memory-card img')).filter(im=>im.getAttribute('src')).map(im=>({src:im.src,caption:im.closest('.memory-card')?.querySelector('.memory-caption')?.textContent||'Бидний дурсамж',detail:im.closest('.memory-card')?.querySelector('.date-label')?.textContent||''}));
     const seen=new Set(result.map(m=>m.src));
     const valid=await Promise.all(extras.filter(m=>!seen.has(m.src)).slice(0,12).map(async m=>await goodImage(m.src)?m:null));
-    result=result.concat(valid.filter(Boolean));
+    result=holidayPhotos.concat(result,valid.filter(Boolean));
     result=result.filter((m,i,a)=>a.findIndex(x=>x.src===m.src)===i);
     if(!opened||generation!==loadGeneration)return;
-    memories=result;selected=0;buildCards();
+    memories=result;selected=Math.min(selected,Math.max(0,memories.length-1));buildCards();
   }
   const treePos=[[50,28],[30,55],[70,58],[44,78],[63,42],[24,72]];
   const spreadPos=[[26,23],[74,23],[26,50],[74,50],[26,77],[74,77]];
@@ -382,7 +386,7 @@
     document.body.style.overflow='hidden';root.hidden=false;document.querySelector('main')?.setAttribute('inert','');
     const intro=q('.ny27-intro');intro.hidden=false;intro.style.animation='none';void intro.offsetWidth;intro.style.animation='';
     clearTimeout(introTimer);introTimer=setTimeout(()=>{intro.hidden=true;},2300);
-    resize();last=performance.now();mix=0;setSpread(false);setRotate(false);memories=[];buildCards();note.textContent='Дурсамж ачаалж байна…';
+    resize();last=performance.now();mix=0;setSpread(false);setRotate(false);memories=[...holidayPhotos];selected=0;buildCards();
     const generation=++loadGeneration;getMemories(generation);
     updateCount();countdown=setInterval(updateCount,1000);raf=requestAnimationFrame(draw);q('[data-act="exit"]').focus();
   }
